@@ -1,9 +1,5 @@
-"""
-Peixaria O Paulo — Painel de Análise e Estratégia
---------------------------------------------------
-Dashboard Streamlit para visualização dos resultados do projeto
-de análise de dados da peixaria.
-"""
+##Peixaria O Paulo — Painel de Análise e Estratégia.
+
 
 import streamlit as st
 import pandas as pd
@@ -11,9 +7,6 @@ import numpy as np
 import plotly.express as px
 import plotly.graph_objects as go
 
-# ------------------------------------------------------------------
-# CONFIGURAÇÃO DA PÁGINA
-# ------------------------------------------------------------------
 st.set_page_config(
     page_title="Peixaria O Paulo — Painel",
     page_icon="🐟",
@@ -21,11 +14,42 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# ------------------------------------------------------------------
-# CSS PERSONALIZADO (deixa o painel bonito e amigável)
-# ------------------------------------------------------------------
+
+# CSS
 st.markdown("""
 <style>
+    /* ---- Tokens de cor: tema claro (padrão) ---- */
+    :root {
+        --card-bg: #FFFFFF;
+        --card-shadow: rgba(0,0,0,0.08);
+        --text-strong: #0D47A1;
+        --text-label: #666666;
+        --text-body: #1A1A1A;
+
+        --rec-info-bg: #E3F2FD;   --rec-info-border: #1565C0;
+        --rec-ok-bg:   #E8F5E9;   --rec-ok-border:   #2E7D32;
+        --rec-warn-bg: #FFF8E1;   --rec-warn-border: #F57C00;
+        --rec-danger-bg:#FFEBEE;  --rec-danger-border:#C62828;
+    }
+
+    /* ---- Tokens de cor: tema escuro, aplicado automaticamente
+       quando o dispositivo/navegador do usuário estiver em modo
+       escuro (prefers-color-scheme: dark) ---- */
+    @media (prefers-color-scheme: dark) {
+        :root {
+            --card-bg: #1E1E1E;
+            --card-shadow: rgba(0,0,0,0.45);
+            --text-strong: #64B5F6;
+            --text-label: #AAAAAA;
+            --text-body: #EDEDED;
+
+            --rec-info-bg: #10243D;   --rec-info-border: #64B5F6;
+            --rec-ok-bg:   #113021;   --rec-ok-border:   #66BB6A;
+            --rec-warn-bg: #3A2E0A;   --rec-warn-border: #FFB74D;
+            --rec-danger-bg:#3A1414;  --rec-danger-border:#EF5350;
+        }
+    }
+
     .header-box {
         background: linear-gradient(90deg, #0D47A1 0%, #42A5F5 100%);
         padding: 30px; border-radius: 15px; color: white;
@@ -35,31 +59,47 @@ st.markdown("""
     .header-box p  { margin: 6px 0 0 0; font-size: 1.1em; opacity: 0.95; }
 
     .card {
-        background: white; padding: 20px; border-radius: 12px;
-        box-shadow: 0 2px 10px rgba(0,0,0,0.08);
-        border-left: 6px solid #0D47A1;
+        background: var(--card-bg); color: var(--text-body);
+        padding: 20px; border-radius: 12px;
+        box-shadow: 0 2px 10px var(--card-shadow);
+        border-left: 6px solid var(--text-strong);
         margin-bottom: 15px; height: 100%;
     }
-    .card h3 { margin: 0 0 12px 0; color: #0D47A1; font-size: 1.3em; }
-    .big-number { font-size: 2.2em; font-weight: bold; color: #0D47A1; line-height: 1; }
-    .small-label { font-size: 0.85em; color: #666; text-transform: uppercase; letter-spacing: 0.5px; }
+    .card h3 { margin: 0 0 12px 0; color: var(--text-strong); font-size: 1.3em; }
+    .big-number { font-size: 2.2em; font-weight: bold; color: var(--text-strong); line-height: 1; }
+    .small-label { font-size: 0.85em; color: var(--text-label); text-transform: uppercase; letter-spacing: 0.5px; }
     .badge {
         display: inline-block; padding: 6px 14px; border-radius: 20px;
-        font-weight: bold; color: white; font-size: 0.85em; margin: 4px 0;
+        font-weight: bold; color: #FFFFFF; font-size: 0.85em; margin: 4px 0;
     }
     .rec-box {
-        background: #E8F5E9; padding: 15px 18px; border-radius: 10px;
-        border-left: 6px solid #2E7D32; margin-top: 12px; font-size: 0.95em;
+        background: var(--rec-ok-bg); color: var(--text-body);
+        padding: 15px 18px; border-radius: 10px;
+        border-left: 6px solid var(--rec-ok-border); margin-top: 12px; font-size: 0.95em;
     }
-    .rec-warn  { background: #FFF8E1; border-left-color: #F57C00; }
-    .rec-danger{ background: #FFEBEE; border-left-color: #C62828; }
-    .rec-info  { background: #E3F2FD; border-left-color: #1565C0; }
+    .rec-warn  { background: var(--rec-warn-bg);   border-left-color: var(--rec-warn-border); }
+    .rec-danger{ background: var(--rec-danger-bg); border-left-color: var(--rec-danger-border); }
+    .rec-info  { background: var(--rec-info-bg);   border-left-color: var(--rec-info-border); }
+
+    .price-tag {
+        display: inline-block; padding: 3px 10px; border-radius: 8px;
+        background: var(--rec-info-bg); color: var(--text-strong);
+        font-weight: bold; font-size: 0.9em; margin-top: 4px;
+    }
 </style>
 """, unsafe_allow_html=True)
 
-# ==================================================================
+
+# PREÇOS ATUAIS DE MERCADO (informados pelo cliente)
+# independentes do preço médio histórico que alimenta a análise de lucro
+PRECOS_ATUAIS = {
+    "Tilápia":    20.00,
+    "Branquinha": 18.00,
+    "Tambaqui":   17.00,
+    "Piratinga":  30.00,
+}
+
 # 1. DADOS (dataset já limpo — 26 registros do notebook)
-# ==================================================================
 _RAW = [
     ("Tilápia",    22.0, 15.0, "Sexta-feira",  "Quaresma", "Varejo",     165.0, "Baixo"),
     ("Tambaqui",   16.0, 10.0, "Sexta-feira",  "Quaresma", "Varejo",      96.0, "Alto"),
@@ -93,9 +133,7 @@ df = pd.DataFrame(_RAW, columns=[
     "periodo", "tipo_cliente", "lucro_estimado", "risco_encalhe",
 ])
 
-# ==================================================================
 # 2. PIPELINE DE ANÁLISE
-# ==================================================================
 @st.cache_data
 def calcular_tudo(df: pd.DataFrame):
     resumo = df.groupby("produto").agg(
@@ -116,9 +154,9 @@ def calcular_tudo(df: pd.DataFrame):
         d_alta = r["total_vendas"]  >= med_v
         m_alta = r["lucro_por_kg"]  >= med_l
         if d_alta and m_alta:     return "Estrela"
-        if d_alta and not m_alta: return "Vaca leiteira"
+        if d_alta and not m_alta: return "Foco de Venda"
         if not d_alta and m_alta: return "Interrogação"
-        return "Abacaxi"
+        return "Produto de Risco"
 
     resumo["quadrante_bcg"] = resumo.apply(quadrante, axis=1)
 
@@ -155,9 +193,7 @@ def calcular_tudo(df: pd.DataFrame):
 
 resumo, mult_per, mult_dia, mult_pico, ORDEM_DIAS = calcular_tudo(df)
 
-# ==================================================================
 # 3. CABEÇALHO
-# ==================================================================
 st.markdown("""
 <div class="header-box">
     <h1>Peixaria O Paulo</h1>
@@ -165,9 +201,7 @@ st.markdown("""
 </div>
 """, unsafe_allow_html=True)
 
-# ==================================================================
-# 4. ABAS (Mantendo os emojis apenas aqui e na Tab 2)
-# ==================================================================
+# 4. ABAS
 tab1, tab2, tab3, tab4 = st.tabs([
     "🏠 Visão Geral",
     "🐠 Cada Produto",
@@ -175,9 +209,7 @@ tab1, tab2, tab3, tab4 = st.tabs([
     "🎯 Estratégias",
 ])
 
-# ------------------------------------------------------------------
 # TAB 1 — VISÃO GERAL
-# ------------------------------------------------------------------
 with tab1:
     st.markdown("### O resumo em 30 segundos")
 
@@ -220,8 +252,8 @@ with tab1:
 
     with col_a:
         st.markdown("#### Lucro total por produto")
-        ordem_cor = {"Estrela":"#2E7D32", "Vaca leiteira":"#1565C0",
-                     "Interrogação":"#F57C00", "Abacaxi":"#C62828"}
+        ordem_cor = {"Estrela":"#2E7D32", "Foco de Venda":"#1565C0",
+                     "Interrogação":"#F57C00", "Produto de Risco":"#C62828"}
         fig = px.bar(
             resumo.sort_values("total_lucro", ascending=True),
             x="total_lucro", y="produto", orientation="h",
@@ -261,24 +293,22 @@ with tab1:
     with st.expander("Ver os dados brutos usados na análise"):
         st.dataframe(df, use_container_width=True)
 
-# ------------------------------------------------------------------
 # TAB 2 — CADA PRODUTO (Mantendo os emojis)
-# ------------------------------------------------------------------
 with tab2:
     st.markdown("### Um retrato de cada peixe")
     st.caption("Cada card mostra a classificação do produto e o que fazer com ele.")
 
     # DICIONÁRIOS EXCLUSIVOS DA TAB 2
     emoji_tab2 = {"Tilápia":"🐟", "Tambaqui":"🐠", "Branquinha":"🐡", "Piratinga":"🦈"}
-    
+
     cores_tab2 = {
         "Estrela": "#2E7D32",
-        "Vaca leiteira": "#1565C0",
+        "Foco de Venda": "#1565C0",
         "Interrogação": "#F57C00",
-        "Abacaxi": "#C62828"
+        "Produto de Risco": "#C62828"
     }
-    
-    icones_tab2 = {"Estrela":"⭐", "Vaca leiteira":"🐄", "Interrogação":"❓", "Abacaxi":"🍍"}
+
+    icones_tab2 = {"Estrela":"⭐", "Foco de Venda":"🐄", "Interrogação":"❓", "Produto de Risco":"🍍"}
 
     for i in range(0, len(resumo), 2):
         cols = st.columns(2)
@@ -290,7 +320,7 @@ with tab2:
                 cor_card = cores_tab2.get(r["quadrante_bcg"], "#555555")
                 icone_card = icones_tab2.get(r["quadrante_bcg"], "🐟")
                 emoji_produto = emoji_tab2.get(r['produto'], '🐟')
-                
+
                 st.markdown(f"""
                 <div class="card" style="border-left-color:{cor_card}">
                     <h3>{emoji_produto} {r['produto']}</h3>
@@ -313,6 +343,9 @@ with tab2:
                     </div>
                     <div class="small-label" style="margin-top:10px">Risco de encalhe</div>
                     <b>{r['risco_encalhe_tipico']}</b>
+                    <div>
+                        <span class="price-tag">Preço atual: R$ {PRECOS_ATUAIS.get(r['produto'], r['media_preco_kg']):.2f}/kg</span>
+                    </div>
                 </div>
                 """, unsafe_allow_html=True)
 
@@ -335,9 +368,7 @@ with tab2:
                       legend=dict(orientation="h", y=-0.15))
     st.plotly_chart(fig, use_container_width=True)
 
-# ------------------------------------------------------------------
 # TAB 3 — PREVISÃO DO PICO
-# ------------------------------------------------------------------
 with tab3:
     st.markdown("### O que acontece no pico de vendas")
     st.info(f"Na **Quaresma** e na **sexta-feira**, suas vendas explodem. "
@@ -420,9 +451,7 @@ with tab3:
     </div>
     """, unsafe_allow_html=True)
 
-# ------------------------------------------------------------------
 # TAB 4 — ESTRATÉGIAS
-# ------------------------------------------------------------------
 with tab4:
     st.markdown("### O que fazer com cada peixe")
     st.caption("Recomendações práticas baseadas na classificação BCG e no risco de encalhe.")
@@ -441,27 +470,28 @@ with tab4:
             "Vende razoavelmente, mas <b>margem baixa e risco de encalhe alto</b>. "
             "Revise o preço ou reduza o estoque. Cuidado para não perder dinheiro."),
     }
-    
-    # Cores exclusivas da Tab 4 para não depender da Tab 2
+
+    # cores exclusivas da Tab 4 para não depender da Tab 2
     cores_tab4 = {
         "Estrela": "#2E7D32",
-        "Vaca leiteira": "#1565C0",
+        "Foco de Venda": "#1565C0",
         "Interrogação": "#F57C00",
-        "Abacaxi": "#C62828"
+        "Produto de Risco": "#C62828"
     }
 
     for _, r in resumo.iterrows():
         prod = r["produto"]
         cls, texto = RECS.get(prod, ("info", ""))
         cor = cores_tab4.get(r["quadrante_bcg"], "#555555")
-        
+
         st.markdown(f"""
         <div class="card" style="border-left-color:{cor}">
             <h3>{prod} — {r['quadrante_bcg']}</h3>
             <div style="display:flex; gap:30px; margin-bottom:12px;">
                 <div><span class="small-label">Vendas</span><br><b>{r['total_vendas']:.0f} kg</b></div>
                 <div><span class="small-label">Lucro/kg</span><br><b>R$ {r['lucro_por_kg']:.2f}</b></div>
-                <div><span class="small-label">Preço médio</span><br><b>R$ {r['media_preco_kg']:.2f}</b></div>
+                <div><span class="small-label">Preço médio (histórico)</span><br><b>R$ {r['media_preco_kg']:.2f}</b></div>
+                <div><span class="small-label">Preço atual</span><br><b>R$ {PRECOS_ATUAIS.get(prod, r['media_preco_kg']):.2f}</b></div>
                 <div><span class="small-label">Prioridade</span><br><b>{r['indice_prioridade']:.0f}/100</b></div>
                 <div><span class="small-label">Risco</span><br><b>{r['risco_encalhe_tipico']}</b></div>
             </div>
@@ -477,9 +507,6 @@ with tab4:
     st.checkbox("Preparar promoções de **Branquinha** para fidelizar clientes")
     st.checkbox("Reforçar compras antes da **Quaresma** (multiplicador x2.25)")
 
-# ==================================================================
-# RODAPÉ
-# ==================================================================
 st.markdown("---")
 st.caption(
     "Painel gerado a partir dos registros de vendas da Peixaria O Paulo. "
